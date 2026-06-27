@@ -1,3 +1,4 @@
 *.pyc
 __pycache__/
 
+ChordPro/.DS_Store
