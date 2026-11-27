@@ -19,7 +19,7 @@
   h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: 1.5rem; margin: 0; }
   .stats { color: var(--muted); font-variant-numeric: tabular-nums; }
   .stats b { color: var(--ink); font-weight: 600; }
-  svg { width: 100%; height: auto; display: block; margin: 14px 0 6px; touch-action: manipulation; }
+  svg { width: 100%; height: auto; display: block; margin: 14px 0 12px; touch-action: manipulation; }
   #prompt { min-height: 1.6em; margin: 6px 0 12px; font-size: 1.1rem; }
   #prompt.good { color: var(--good); } #prompt.bad { color: var(--bad); }
   .notes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
@@ -41,6 +41,7 @@
   input[type=checkbox] { width: 20px; height: 20px; }
   input[type=number] { width: 4.2em; font: inherit; padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid #3a4944; border-radius: 6px; }
   .hint { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+  svg.hide-nums .fn { display: none; }
   .notes.natural { grid-template-columns: repeat(7, 1fr); }
   .notes.natural button.acc { display: none; }
   @media (max-width: 520px) { .notes, .notes.natural { grid-template-columns: repeat(4, 1fr); } }
@@ -53,7 +54,7 @@
     <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b><span id="timeWrap" hidden> · time <b id="time">0:00</b></span></div>
   </header>
 
-  <svg id="board" viewBox="0 0 900 250" role="img" aria-label="Guitar fretboard, frets 1 to 12"></svg>
+  <svg id="board" viewBox="0 0 900 285" role="img" aria-label="Guitar fretboard, frets 1 to 12"></svg>
   <div id="prompt" aria-live="polite"></div>
   <div class="notes" id="notes"></div>
   <button id="next" hidden>Next note</button>
@@ -68,6 +69,10 @@
       <legend>Fret range</legend>
       <label>From <input type="number" id="fmin" min="1" max="12" value="1"></label>
       <label>To <input type="number" id="fmax" min="1" max="12" value="12"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Display</legend>
+      <label><input type="checkbox" id="shownums" checked> Show fret numbers (1–12)</label>
     </fieldset>
     <fieldset>
       <legend>Notes</legend>
@@ -125,7 +130,7 @@
     el("rect", { x: X0 - 8, y: TOP - 18, width: 8, height: bottom - TOP + 36, fill: "#e6e0cf" });
     for (var n = 1; n <= 12; n++) {
       el("line", { x1: fx(n), x2: fx(n), y1: TOP - 18, y2: bottom + 18, stroke: "#cfcabb", "stroke-width": 3, opacity: .75 });
-      var t = el("text", { x: (fx(n - 1) + fx(n)) / 2, y: bottom + 40, "text-anchor": "middle", fill: "#9aa8a3", "font-size": 15 });
+      var t = el("text", { x: (fx(n - 1) + fx(n)) / 2, y: bottom + 42, "text-anchor": "middle", fill: "#9aa8a3", "font-size": 15, "class": "fn" });
       t.textContent = n;
     }
     var mid = (sy(2) + sy(3)) / 2;
@@ -285,6 +290,14 @@
     document.getElementById("best").textContent = stat.best;
   }
 
+  var numsBox = document.getElementById("shownums");
+  try { if (localStorage.getItem("fretquiz-nums") === "0") numsBox.checked = false; } catch (e) {}
+  function applyNums() { board.classList.toggle("hide-nums", !numsBox.checked); }
+  numsBox.addEventListener("change", function () {
+    applyNums();
+    try { localStorage.setItem("fretquiz-nums", numsBox.checked ? "1" : "0"); } catch (e) {}
+  });
+  applyNums();
   nextBtn.addEventListener("click", function () { if (over) restart(); else newQuestion(); });
   Array.prototype.forEach.call(document.querySelectorAll("input[name=notes]"), function (r) {
     r.addEventListener("change", function () {
