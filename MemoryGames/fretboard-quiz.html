@@ -41,14 +41,16 @@
   input[type=checkbox] { width: 20px; height: 20px; }
   input[type=number] { width: 4.2em; font: inherit; padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid #3a4944; border-radius: 6px; }
   .hint { color: var(--muted); font-size: .9rem; margin-top: 12px; }
-  @media (max-width: 520px) { .notes { grid-template-columns: repeat(4, 1fr); } }
+  .notes.natural { grid-template-columns: repeat(7, 1fr); }
+  .notes.natural button.acc { display: none; }
+  @media (max-width: 520px) { .notes, .notes.natural { grid-template-columns: repeat(4, 1fr); } }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Fretboard note quiz</h1>
-    <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b></div>
+    <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b><span id="timeWrap" hidden> · time <b id="time">0:00</b></span></div>
   </header>
 
   <svg id="board" viewBox="0 0 900 250" role="img" aria-label="Guitar fretboard, frets 1 to 12"></svg>
@@ -67,7 +69,18 @@
       <label>From <input type="number" id="fmin" min="1" max="12" value="1"></label>
       <label>To <input type="number" id="fmax" min="1" max="12" value="12"></label>
     </fieldset>
-    <p class="hint">Standard tuning (E A D G B E). Top line of the diagram is the high E string. Keyboard: press A–G to answer, add Shift for a sharp, Enter for next.</p>
+    <fieldset>
+      <legend>Notes</legend>
+      <label><input type="radio" name="notes" value="all" checked> All notes</label>
+      <label><input type="radio" name="notes" value="natural"> Natural notes only (no sharps or flats)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Timer (starts on your first answer)</legend>
+      <label><input type="radio" name="timer" value="0" checked> Off</label>
+      <label><input type="radio" name="timer" value="180"> 3 minutes</label>
+      <label><input type="radio" name="timer" value="300"> 5 minutes</label>
+    </fieldset>
+    <p class="hint">Standard tuning (E A D G B E). Top line of the diagram is the high E string. Changing the notes or timer setting restarts the score. Keyboard: press A–G to answer, add Shift for a sharp, Enter for next.</p>
   </details>
 </main>
 
@@ -89,8 +102,10 @@
   var promptEl = document.getElementById("prompt");
   var notesEl = document.getElementById("notes");
   var nextBtn = document.getElementById("next");
+  var NATURAL = [0, 2, 4, 5, 7, 9, 11];
   var q = null, answered = false;
-  var stat = { score: 0, total: 0, streak: 0, best: 0 };
+  var natural = false, timerSecs = 0, remaining = 0, tick = null, over = false;
+  var stat = { score: 0, total: 0, streak: 0, best: 0, top: 0 };
 
   try { stat.best = parseInt(localStorage.getItem("fretquiz-best"), 10) || 0; } catch (e) {}
 
@@ -139,6 +154,7 @@
     NAMES.forEach(function (name, pc) {
       var b = document.createElement("button");
       b.type = "button"; b.textContent = name; b.dataset.pc = pc;
+      if (NATURAL.indexOf(pc) < 0) b.className = "acc";
       b.addEventListener("click", function () { answer(pc); });
       notesEl.appendChild(b);
     });
@@ -169,24 +185,73 @@
   }
 
   function newQuestion() {
-    var strs = enabledStrings(), r = range(), prev = q;
-    var si, fret;
+    if (over) return;
+    var strs = enabledStrings(), r = range(), prev = q, cands = [], all = [], pick;
+    strs.forEach(function (si) {
+      for (var f = r[0]; f <= r[1]; f++) {
+        var pc = (STRINGS[si].pc + f) % 12, c = { si: si, fret: f, pc: pc };
+        all.push(c);
+        if (!natural || NATURAL.indexOf(pc) > -1) cands.push(c);
+      }
+    });
+    if (!cands.length) cands = all;
     do {
-      si = strs[Math.floor(Math.random() * strs.length)];
-      fret = r[0] + Math.floor(Math.random() * (r[1] - r[0] + 1));
-    } while (prev && strs.length * (r[1] - r[0] + 1) > 1 && prev.si === si && prev.fret === fret);
-    q = { si: si, fret: fret, pc: (STRINGS[si].pc + fret) % 12 };
+      pick = cands[Math.floor(Math.random() * cands.length)];
+    } while (prev && cands.length > 1 && prev.si === pick.si && prev.fret === pick.fret);
+    q = pick;
     answered = false;
-    placeMarker(si, fret);
+    placeMarker(q.si, q.fret);
+    notesEl.classList.toggle("natural", natural && NATURAL.indexOf(q.pc) > -1);
     promptEl.className = "";
     promptEl.textContent = "Which note is this?";
     nextBtn.hidden = true;
-    Array.prototype.forEach.call(notesEl.children, function (b) { b.disabled = false; b.className = ""; });
+    Array.prototype.forEach.call(notesEl.children, function (b) {
+      b.disabled = false;
+      b.className = NATURAL.indexOf(+b.dataset.pc) < 0 ? "acc" : "";
+    });
+  }
+
+  function fmt(sec) { return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2); }
+
+  function showTime() {
+    document.getElementById("timeWrap").hidden = !timerSecs;
+    document.getElementById("time").textContent = fmt(remaining);
+  }
+
+  function startTimer() {
+    if (!timerSecs || tick) return;
+    var end = Date.now() + remaining * 1000;
+    tick = setInterval(function () {
+      remaining = Math.max(0, Math.round((end - Date.now()) / 1000));
+      showTime();
+      if (remaining <= 0) finish();
+    }, 250);
+  }
+
+  function finish() {
+    clearInterval(tick); tick = null;
+    over = true; answered = true;
+    Array.prototype.forEach.call(notesEl.children, function (b) { b.disabled = true; });
+    var pct = stat.total ? Math.round(100 * stat.score / stat.total) : 0;
+    promptEl.className = "";
+    promptEl.textContent = "Time’s up: " + stat.score + " of " + stat.total + " correct (" + pct + "%). Longest streak " + stat.top + ".";
+    nextBtn.textContent = "Play again";
+    nextBtn.hidden = false;
+    nextBtn.focus({ preventScroll: true });
+  }
+
+  function restart() {
+    clearInterval(tick); tick = null; over = false;
+    stat.score = 0; stat.total = 0; stat.streak = 0; stat.top = 0;
+    remaining = timerSecs;
+    nextBtn.textContent = "Next note";
+    updateStats(); showTime(); newQuestion();
   }
 
   function answer(pc) {
-    if (answered) return;
+    if (answered || over) return;
     answered = true;
+    startTimer();
     stat.total++;
     var ok = pc === q.pc;
     var btns = notesEl.children;
@@ -194,6 +259,7 @@
     btns[q.pc].className = "right";
     if (ok) {
       stat.score++; stat.streak++;
+      if (stat.streak > stat.top) stat.top = stat.streak;
       if (stat.streak > stat.best) { stat.best = stat.streak; try { localStorage.setItem("fretquiz-best", stat.best); } catch (e) {} }
       promptEl.className = "good";
       promptEl.textContent = "Correct: " + NAMES[q.pc];
@@ -219,14 +285,26 @@
     document.getElementById("best").textContent = stat.best;
   }
 
-  nextBtn.addEventListener("click", newQuestion);
+  nextBtn.addEventListener("click", function () { if (over) restart(); else newQuestion(); });
+  Array.prototype.forEach.call(document.querySelectorAll("input[name=notes]"), function (r) {
+    r.addEventListener("change", function () {
+      natural = document.querySelector("input[name=notes]:checked").value === "natural";
+      restart();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("input[name=timer]"), function (r) {
+    r.addEventListener("change", function () {
+      timerSecs = parseInt(document.querySelector("input[name=timer]:checked").value, 10);
+      restart();
+    });
+  });
   ["fmin", "fmax"].forEach(function (id) { document.getElementById(id).addEventListener("change", newQuestion); });
   document.getElementById("strings").addEventListener("change", newQuestion);
 
   document.addEventListener("keydown", function (e) {
     var t = e.target.tagName;
     if (t === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Enter" && answered && !nextBtn.hidden) { e.preventDefault(); newQuestion(); return; }
+    if (e.key === "Enter" && answered && !nextBtn.hidden) { e.preventDefault(); nextBtn.click(); return; }
     var m = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()];
     if (m !== undefined && /^[a-gA-G]$/.test(e.key)) answer((m + (e.shiftKey ? 1 : 0)) % 12);
   });
@@ -235,6 +313,7 @@
   buildNoteButtons();
   buildSettings();
   updateStats();
+  showTime();
   newQuestion();
 })();
 </script>
