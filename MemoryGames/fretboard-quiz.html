@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fretboard note quiz</title>
+<style>
+  :root {
+    --bg: #17201e; --panel: #202b28; --ink: #ece7da; --muted: #9aa8a3;
+    --wood: #3a2118; --wire: #cfcabb; --dot: #f0b429; --good: #6fcf97; --bad: #f2837a;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; font-size: 1.5rem; margin: 0; }
+  .stats { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--ink); font-weight: 600; }
+  svg { width: 100%; height: auto; display: block; margin: 14px 0 6px; touch-action: manipulation; }
+  #prompt { min-height: 1.6em; margin: 6px 0 12px; font-size: 1.1rem; }
+  #prompt.good { color: var(--good); } #prompt.bad { color: var(--bad); }
+  .notes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .notes button { min-height: 56px; font-size: 1.15rem; }
+  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid #3a4944;
+    border-radius: 8px; padding: 10px 12px; cursor: pointer; touch-action: manipulation; }
+  button:hover:not(:disabled) { border-color: var(--wire); }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--dot); outline-offset: 2px; }
+  button:disabled { opacity: .6; cursor: default; }
+  button.right { background: #1f4a37; border-color: var(--good); opacity: 1; }
+  button.wrong { background: #5a2723; border-color: var(--bad); opacity: 1; }
+  #next { margin-top: 12px; min-height: 48px; width: 100%; background: var(--dot); color: #20160a; border: 0; font-weight: 600; }
+  #next[hidden] { display: none; }
+  details { margin-top: 22px; background: var(--panel); border-radius: 8px; padding: 10px 14px; }
+  summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+  fieldset { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  legend { color: var(--muted); padding: 0; margin-bottom: 6px; }
+  label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+  input[type=checkbox] { width: 20px; height: 20px; }
+  input[type=number] { width: 4.2em; font: inherit; padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid #3a4944; border-radius: 6px; }
+  .hint { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+  @media (max-width: 520px) { .notes { grid-template-columns: repeat(4, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Fretboard note quiz</h1>
+    <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b></div>
+  </header>
+
+  <svg id="board" viewBox="0 0 900 250" role="img" aria-label="Guitar fretboard, frets 1 to 12"></svg>
+  <div id="prompt" aria-live="polite"></div>
+  <div class="notes" id="notes"></div>
+  <button id="next" hidden>Next note</button>
+
+  <details>
+    <summary>Settings</summary>
+    <fieldset>
+      <legend>Strings to include</legend>
+      <span id="strings"></span>
+    </fieldset>
+    <fieldset>
+      <legend>Fret range</legend>
+      <label>From <input type="number" id="fmin" min="1" max="12" value="1"></label>
+      <label>To <input type="number" id="fmax" min="1" max="12" value="12"></label>
+    </fieldset>
+    <p class="hint">Standard tuning (E A D G B E). Top line of the diagram is the high E string. Keyboard: press A–G to answer, add Shift for a sharp, Enter for next.</p>
+  </details>
+</main>
+
+<script>
+(function () {
+  var NAMES = ["C", "C♯/D♭", "D", "D♯/E♭", "E", "F", "F♯/G♭", "G", "G♯/A♭", "A", "A♯/B♭", "B"];
+  // index 0 = high e (top of diagram) … 5 = low E. Value = open string pitch class.
+  var STRINGS = [
+    { label: "e", full: "high E", pc: 4 },
+    { label: "B", full: "B",      pc: 11 },
+    { label: "G", full: "G",      pc: 7 },
+    { label: "D", full: "D",      pc: 2 },
+    { label: "A", full: "A",      pc: 9 },
+    { label: "E", full: "low E",  pc: 4 }
+  ];
+  var NS = "http://www.w3.org/2000/svg";
+  var X0 = 56, X12 = 860, TOP = 36, GAP = 36;
+  var board = document.getElementById("board");
+  var promptEl = document.getElementById("prompt");
+  var notesEl = document.getElementById("notes");
+  var nextBtn = document.getElementById("next");
+  var q = null, answered = false;
+  var stat = { score: 0, total: 0, streak: 0, best: 0 };
+
+  try { stat.best = parseInt(localStorage.getItem("fretquiz-best"), 10) || 0; } catch (e) {}
+
+  function fx(n) { return X0 + (X12 - X0) * (1 - Math.pow(2, -n / 12)) / 0.5; }
+  function sy(i) { return TOP + i * GAP; }
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || board).appendChild(e);
+    return e;
+  }
+
+  function drawBoard() {
+    board.innerHTML = "";
+    var bottom = sy(5);
+    el("rect", { x: X0, y: TOP - 18, width: fx(12) - X0 + 16, height: bottom - TOP + 36, rx: 6, fill: "#3a2118" });
+    el("rect", { x: X0 - 8, y: TOP - 18, width: 8, height: bottom - TOP + 36, fill: "#e6e0cf" });
+    for (var n = 1; n <= 12; n++) {
+      el("line", { x1: fx(n), x2: fx(n), y1: TOP - 18, y2: bottom + 18, stroke: "#cfcabb", "stroke-width": 3, opacity: .75 });
+      var t = el("text", { x: (fx(n - 1) + fx(n)) / 2, y: bottom + 40, "text-anchor": "middle", fill: "#9aa8a3", "font-size": 15 });
+      t.textContent = n;
+    }
+    var mid = (sy(2) + sy(3)) / 2;
+    [3, 5, 7, 9].forEach(function (n) {
+      el("circle", { cx: (fx(n - 1) + fx(n)) / 2, cy: mid, r: 8, fill: "#e6e0cf", opacity: .35 });
+    });
+    [sy(1) + GAP / 2, sy(3) + GAP / 2].forEach(function (y) {
+      el("circle", { cx: (fx(11) + fx(12)) / 2, cy: y, r: 8, fill: "#e6e0cf", opacity: .35 });
+    });
+    STRINGS.forEach(function (s, i) {
+      el("line", { x1: X0 - 8, x2: fx(12) + 16, y1: sy(i), y2: sy(i), stroke: "#d9d4c4", "stroke-width": 1 + (i * 0.45), opacity: .9 });
+      var t = el("text", { x: 22, y: sy(i) + 5, "text-anchor": "middle", fill: "#9aa8a3", "font-size": 16 });
+      t.textContent = s.label;
+    });
+    el("g", { id: "marker" });
+  }
+
+  function placeMarker(si, fret, color) {
+    var g = board.querySelector("#marker");
+    g.innerHTML = "";
+    var cx = (fx(fret - 1) + fx(fret)) / 2;
+    el("circle", { cx: cx, cy: sy(si), r: 14, fill: color || "#f0b429", stroke: "#17201e", "stroke-width": 2 }, g);
+  }
+
+  function buildNoteButtons() {
+    NAMES.forEach(function (name, pc) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = name; b.dataset.pc = pc;
+      b.addEventListener("click", function () { answer(pc); });
+      notesEl.appendChild(b);
+    });
+  }
+
+  function buildSettings() {
+    var wrap = document.getElementById("strings");
+    STRINGS.forEach(function (s, i) {
+      var l = document.createElement("label");
+      var c = document.createElement("input");
+      c.type = "checkbox"; c.checked = true; c.dataset.i = i;
+      c.addEventListener("change", function () { if (!enabledStrings().length) c.checked = true; });
+      l.appendChild(c); l.appendChild(document.createTextNode(" " + s.full));
+      wrap.appendChild(l);
+    });
+  }
+
+  function enabledStrings() {
+    return Array.prototype.filter.call(document.querySelectorAll("#strings input"), function (c) { return c.checked; })
+      .map(function (c) { return +c.dataset.i; });
+  }
+
+  function range() {
+    var a = parseInt(document.getElementById("fmin").value, 10) || 1;
+    var b = parseInt(document.getElementById("fmax").value, 10) || 12;
+    a = Math.min(12, Math.max(1, a)); b = Math.min(12, Math.max(1, b));
+    return a <= b ? [a, b] : [b, a];
+  }
+
+  function newQuestion() {
+    var strs = enabledStrings(), r = range(), prev = q;
+    var si, fret;
+    do {
+      si = strs[Math.floor(Math.random() * strs.length)];
+      fret = r[0] + Math.floor(Math.random() * (r[1] - r[0] + 1));
+    } while (prev && strs.length * (r[1] - r[0] + 1) > 1 && prev.si === si && prev.fret === fret);
+    q = { si: si, fret: fret, pc: (STRINGS[si].pc + fret) % 12 };
+    answered = false;
+    placeMarker(si, fret);
+    promptEl.className = "";
+    promptEl.textContent = "Which note is this?";
+    nextBtn.hidden = true;
+    Array.prototype.forEach.call(notesEl.children, function (b) { b.disabled = false; b.className = ""; });
+  }
+
+  function answer(pc) {
+    if (answered) return;
+    answered = true;
+    stat.total++;
+    var ok = pc === q.pc;
+    var btns = notesEl.children;
+    Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+    btns[q.pc].className = "right";
+    if (ok) {
+      stat.score++; stat.streak++;
+      if (stat.streak > stat.best) { stat.best = stat.streak; try { localStorage.setItem("fretquiz-best", stat.best); } catch (e) {} }
+      promptEl.className = "good";
+      promptEl.textContent = "Correct: " + NAMES[q.pc];
+      placeMarker(q.si, q.fret, "#6fcf97");
+      updateStats();
+      setTimeout(function () { if (answered && q.pc === pc) newQuestion(); }, 700);
+    } else {
+      stat.streak = 0;
+      btns[pc].className = "wrong";
+      promptEl.className = "bad";
+      promptEl.textContent = "That was " + NAMES[q.pc] + " (" + STRINGS[q.si].full + " string, fret " + q.fret + ")";
+      placeMarker(q.si, q.fret, "#f2837a");
+      updateStats();
+      nextBtn.hidden = false;
+      nextBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function updateStats() {
+    document.getElementById("score").textContent = stat.score;
+    document.getElementById("total").textContent = stat.total;
+    document.getElementById("streak").textContent = stat.streak;
+    document.getElementById("best").textContent = stat.best;
+  }
+
+  nextBtn.addEventListener("click", newQuestion);
+  ["fmin", "fmax"].forEach(function (id) { document.getElementById(id).addEventListener("change", newQuestion); });
+  document.getElementById("strings").addEventListener("change", newQuestion);
+
+  document.addEventListener("keydown", function (e) {
+    var t = e.target.tagName;
+    if (t === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter" && answered && !nextBtn.hidden) { e.preventDefault(); newQuestion(); return; }
+    var m = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()];
+    if (m !== undefined && /^[a-gA-G]$/.test(e.key)) answer((m + (e.shiftKey ? 1 : 0)) % 12);
+  });
+
+  drawBoard();
+  buildNoteButtons();
+  buildSettings();
+  updateStats();
+  newQuestion();
+})();
+</script>
+</body>
+</html>
