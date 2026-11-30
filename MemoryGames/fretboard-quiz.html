@@ -53,7 +53,7 @@
 <main>
   <header>
     <h1>Fretboard note quiz</h1>
-    <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b><span id="timeWrap" hidden> · time <b id="time">0:00</b></span></div>
+    <div class="stats"><b id="score">0</b> / <span id="total">0</span> correct · streak <b id="streak">0</b> · best <b id="best">0</b> · session <b id="clock">0:00</b><span id="timeWrap" hidden> · time <b id="time">0:00</b></span></div>
   </header>
 
   <svg id="board" viewBox="0 0 900 285" role="img" aria-label="Guitar fretboard, frets 1 to 12"></svg>
@@ -335,6 +335,13 @@
     var m = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[e.key.toLowerCase()];
     if (m !== undefined && /^[a-gA-G]$/.test(e.key)) answer((m + (e.shiftKey ? 1 : 0)) % 12);
   });
+
+  var t0 = Date.now(), clockEl = document.getElementById("clock");
+  function tickClock() {
+    var sec = Math.floor((Date.now() - t0) / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = ("0" + (sec % 60)).slice(-2);
+    clockEl.textContent = h ? h + ":" + ("0" + m).slice(-2) + ":" + ss : m + ":" + ss;
+  }
+  setInterval(tickClock, 1000);
 
   drawBoard();
   buildNoteButtons();
