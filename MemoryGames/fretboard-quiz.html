@@ -40,6 +40,8 @@
   label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
   input[type=checkbox] { width: 20px; height: 20px; }
   input[type=number] { width: 4.2em; font: inherit; padding: 6px; background: var(--bg); color: var(--ink); border: 1px solid #3a4944; border-radius: 6px; }
+  .presets { display: inline-flex; gap: 8px; }
+  .presets button { min-height: 40px; padding: 6px 14px; }
   .hint { color: var(--muted); font-size: .9rem; margin-top: 12px; }
   svg.hide-nums .fn { display: none; }
   .notes.natural { grid-template-columns: repeat(7, 1fr); }
@@ -69,6 +71,11 @@
       <legend>Fret range</legend>
       <label>From <input type="number" id="fmin" min="1" max="12" value="1"></label>
       <label>To <input type="number" id="fmax" min="1" max="12" value="12"></label>
+      <span class="presets">
+        <button type="button" data-lo="1" data-hi="12">1–12</button>
+        <button type="button" data-lo="5" data-hi="12">5–12</button>
+        <button type="button" data-lo="7" data-hi="12">7–12</button>
+      </span>
     </fieldset>
     <fieldset>
       <legend>Display</legend>
@@ -290,6 +297,13 @@
     document.getElementById("best").textContent = stat.best;
   }
 
+  Array.prototype.forEach.call(document.querySelectorAll(".presets button"), function (b) {
+    b.addEventListener("click", function () {
+      document.getElementById("fmin").value = b.dataset.lo;
+      document.getElementById("fmax").value = b.dataset.hi;
+      newQuestion();
+    });
+  });
   var numsBox = document.getElementById("shownums");
   try { if (localStorage.getItem("fretquiz-nums") === "0") numsBox.checked = false; } catch (e) {}
   function applyNums() { board.classList.toggle("hide-nums", !numsBox.checked); }
