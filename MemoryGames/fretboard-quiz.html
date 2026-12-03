@@ -116,6 +116,14 @@
   var nextBtn = document.getElementById("next");
   var NATURAL = [0, 2, 4, 5, 7, 9, 11];
   var q = null, answered = false;
+  var tally = { s: {}, p: {} };
+  function resetTally() { tally = { s: {}, p: {} }; }
+  function pickLeast(list, count) {
+    var min = Infinity;
+    list.forEach(function (x) { min = Math.min(min, count(x)); });
+    var pool = list.filter(function (x) { return count(x) === min; });
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
   var natural = false, timerSecs = 0, remaining = 0, tick = null, over = false;
   var stat = { score: 0, total: 0, streak: 0, best: 0, top: 0 };
 
@@ -207,9 +215,18 @@
       }
     });
     if (!cands.length) cands = all;
-    do {
-      pick = cands[Math.floor(Math.random() * cands.length)];
-    } while (prev && cands.length > 1 && prev.si === pick.si && prev.fret === pick.fret);
+    // Favour the least-used string, then the least-used position on that string.
+    var withCands = [];
+    cands.forEach(function (c) { if (withCands.indexOf(c.si) < 0) withCands.push(c.si); });
+    if (prev && withCands.length > 1) withCands = withCands.filter(function (x) { return x !== prev.si; });
+    var si = pickLeast(withCands, function (x) { return tally.s[x] || 0; });
+    var onString = cands.filter(function (c) { return c.si === si; });
+    if (prev && onString.length > 1) {
+      onString = onString.filter(function (c) { return !(c.si === prev.si && c.fret === prev.fret); });
+    }
+    pick = pickLeast(onString, function (c) { return tally.p[c.si + ":" + c.fret] || 0; });
+    tally.s[si] = (tally.s[si] || 0) + 1;
+    tally.p[si + ":" + pick.fret] = (tally.p[si + ":" + pick.fret] || 0) + 1;
     q = pick;
     answered = false;
     placeMarker(q.si, q.fret);
@@ -256,6 +273,7 @@
     clearInterval(tick); tick = null; over = false;
     stat.score = 0; stat.total = 0; stat.streak = 0; stat.top = 0;
     remaining = timerSecs;
+    resetTally();
     nextBtn.textContent = "Next note";
     updateStats(); showTime(); newQuestion();
   }
@@ -301,7 +319,7 @@
     b.addEventListener("click", function () {
       document.getElementById("fmin").value = b.dataset.lo;
       document.getElementById("fmax").value = b.dataset.hi;
-      newQuestion();
+      settingsChanged();
     });
   });
   var numsBox = document.getElementById("shownums");
@@ -325,8 +343,9 @@
       restart();
     });
   });
-  ["fmin", "fmax"].forEach(function (id) { document.getElementById(id).addEventListener("change", newQuestion); });
-  document.getElementById("strings").addEventListener("change", newQuestion);
+  function settingsChanged() { resetTally(); newQuestion(); }
+  ["fmin", "fmax"].forEach(function (id) { document.getElementById(id).addEventListener("change", settingsChanged); });
+  document.getElementById("strings").addEventListener("change", settingsChanged);
 
   document.addEventListener("keydown", function (e) {
     var t = e.target.tagName;
