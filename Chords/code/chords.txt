@@ -1,9 +1,11 @@
 X02220 | A Major | stuff 1
 X02110 | Am(maj7)
+X01013 | Am7-5 | Strangers in the Night
 X02210 | A sus2 | stuff 4   
 X02230 | A sus4 | Why does it always rain on me
 X022XX | A5
 X02420 | Aadd9 | A Hard Day's Night, xAEBC#E
+X01213; Strangers in the Night
 0X222X | A/E | Hey Jude
 2X222X | A/F# | Hey Jude
 4X222X | A/G# | Hey Jude
@@ -48,8 +50,8 @@ XX3211 | F* | stuff 11
 XX3213 | Fadd9 | A Hard Day's Night
 242222 | F#m7 | Can't take my eyes off you
 2322XX | F#m7b5 | Can't take my eyes off you
-XX3210 | Fmaj7 | Let It Be
-XX3231 | F6 | Let It Be
+XX3210 | Fmaj7 | Let It Be; Strangers in the Night
+XX3231 | F6 | Let It Be; Strangers in the Night
 XX0003 | G/D | Why does it always rain on me
 200033 | G/F# | Why does it always rain on me - TODO - not being saved as F#
 XX5443 | Gaug
@@ -58,6 +60,7 @@ XX5443 | Gaug
 353533 | G7 sus4 | A Hard Day's Night
 354433 | Gmaj7 | La Vie en Rose
 32400X | Gmaj7 bsn | Both Sides Now
+320002 | Gmaj7 SitN| Strangers in the Night - use index on high-e 
 353453 | G13 | Can't Buy Me Love - see G6
 
 
