@@ -1,6 +1,7 @@
 X02220 | A Major | stuff 1
 X02110 | Am(maj7)
 X01013 | Am7-5 | Strangers in the Night
+X01212 | Adim7 | Strangers in the Night
 X02210 | A sus2 | stuff 4   
 X02230 | A sus4 | Why does it always rain on me
 X022XX | A5
