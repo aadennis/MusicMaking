@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SongBookPro Line Joiner</title>
+
+    <style>
+        :root {
+            --bg: #f5f7fa;
+            --panel: #ffffff;
+            --border: #cfcfcf;
+            --text: #222;
+            --accent: #2563eb;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Segoe UI, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media(max-width:900px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 500px;
+            resize: vertical;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 14px;
+            line-height: 1.35;
+            white-space: pre;
+        }
+
+        button {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            opacity: .9;
+        }
+
+        .secondary {
+            background: #555;
+        }
+
+        .small {
+            color: #666;
+            font-size: .9rem;
+        }
+
+        .status {
+            margin-top: 10px;
+            color: #444;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>SongBook Pro Rectangle Compressor</h1>
+
+        <p>
+            Paste alternating chord/lyric lines.
+            Each chord/lyric pair becomes a fixed-width rectangle.
+            The tool preserves the internal geometry of each rectangle and
+            joins rectangles horizontally.
+        </p>
+
+        <div class="controls panel">
+            <label>
+                Gap between rectangles:
+                <input type="number" id="gap" min="1" max="20" value="4">
+            </label>
+
+            <label>
+                Merge count:
+                <select id="groupSize">
+                    <option value="2" selected>2 rectangles per line</option>
+                    <option value="3">3 rectangles per line</option>
+                    <option value="4">4 rectangles per line</option>
+                </select>
+            </label>
+
+            <button id="processBtn">Process</button>
+            <button id="copyBtn" class="secondary">Copy Output</button>
+        </div>
+
+        <div class="grid">
+
+            <div class="panel">
+                <h3>Input</h3>
+
+                <textarea id="input">
+E                            A
+ There's something happening here
+        E                A
+What it is ain't exactly clear
+          E                   A
+There's a man with a gun over there
+        E                 A
+Telling me I got to beware
+            </textarea>
+            </div>
+
+            <div class="panel">
+                <h3>Output</h3>
+
+                <textarea id="output"></textarea>
+            </div>
+
+        </div>
+
+        <div class="status" id="status"></div>
+
+    </div>
+
+    <script>
+        (function () {
+
+            function isChordLine(line) {
+                return line.trim() !== "";
+            }
+
+            function buildRectangles(lines) {
+                const rectangles = [];
+
+                for (let i = 0; i < lines.length - 1; i += 2) {
+                    const chordLine = lines[i];
+                    const lyricLine = lines[i + 1];
+
+                    const width = Math.max(
+                        chordLine.length,
+                        lyricLine.length
+                    );
+
+                    rectangles.push({
+                        width: width,
+                        chord: chordLine.padEnd(width, " "),
+                        lyric: lyricLine.padEnd(width, " ")
+                    });
+                }
+
+                return rectangles;
+            }
+
+            function mergeRectangles(rectangles, gapSize, mergeCount) {
+                const gap = " ".repeat(gapSize);
+
+                const output = [];
+
+                for (let i = 0; i < rectangles.length; i += mergeCount) {
+                    const group = rectangles.slice(i, i + mergeCount);
+
+                    let chordLine = "";
+                    let lyricLine = "";
+
+                    for (let j = 0; j < group.length; j++) {
+                        if (j > 0) {
+                            chordLine += gap;
+                            lyricLine += ", ";
+                        }
+
+                        chordLine += group[j].chord;
+
+                        if (j === 0) {
+                            lyricLine += group[j].lyric.trimEnd();
+                        }
+                        else {
+                            lyricLine += group[j].lyric.trimStart();
+                        }
+                    }
+
+                    output.push(chordLine);
+                    output.push(lyricLine);
+                    output.push("");
+                }
+
+                return output.join("\n");
+            }
+
+            function process() {
+                const raw =
+                    document
+                        .getElementById("input")
+                        .value
+                        .replace(/\r/g, "");
+
+                const lines =
+                    raw
+                        .split("\n")
+                        .filter(line => line.trim() !== "");
+
+                if (lines.length < 2) {
+                    return;
+                }
+
+                const rectangles =
+                    buildRectangles(lines);
+
+                const gap =
+                    parseInt(
+                        document.getElementById("gap").value,
+                        10
+                    ) || 4;
+
+                const mergeCount =
+                    parseInt(
+                        document.getElementById("groupSize").value,
+                        10
+                    );
+
+                const result =
+                    mergeRectangles(
+                        rectangles,
+                        gap,
+                        mergeCount
+                    );
+
+                document.getElementById("output").value = result;
+
+                document.getElementById("status").textContent =
+                    "Rectangles: " + rectangles.length;
+            }
+
+            document
+                .getElementById("processBtn")
+                .addEventListener("click", process);
+
+            document
+                .getElementById("copyBtn")
+                .addEventListener("click", async function () {
+
+                    const txt =
+                        document.getElementById("output").value;
+
+                    await navigator.clipboard.writeText(txt);
+
+                    document.getElementById("status").textContent =
+                        "Output copied to clipboard.";
+                });
+
+            process();
+
+        })();
+    </script>
+
+</body>
+
+</html>

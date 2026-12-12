@@ -10,6 +10,10 @@ This project:
 - **Chord and Lyric Merging:**  
   - Aligns chords above lyrics and merges them into ChordPro format.
   - Performs the reverse operation, converting ChordPro files back to UltimateGuitar format.
+- **SongBookPro Line Joiner:**  
+  - Combines pairs of alternating chord and lyric lines into rectangles.
+  - Places two, three, or four rectangles on each output line.
+  - Runs entirely in the browser with no installation required. See [SongBookPro Line Joiner](../Docs/song_book_line_joiner.md).
 - **Section Header Recognition:**  
   Detects and standardizes section headers (e.g., `[Verse]`, `[Chorus]`, `[Bridge]`).
 - **Metadata Consolidation:**  

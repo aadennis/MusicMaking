@@ -11,3 +11,4 @@ Otherwise, read on.
 - midi utilities
 - chord diagram generation - see the Chords subfolder
 - converting between text and ChordPro songsheet formats - see the ChordPro subfolder
+- SongBookPro utilities, including the [SongBookPro Line Joiner](MusicHandling/SongbookPro/Docs/song_book_line_joiner.md)
