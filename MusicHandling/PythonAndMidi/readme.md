@@ -133,5 +133,35 @@ pip freeze > .\requirements.txt
 
 ```
 
+## Harmony MIDI command
+
+The [HarmonyMidi/a.py](HarmonyMidi/a.py) script creates three MIDI tracks:
+the original melody, diatonic thirds, and diatonic sixths.
+
+### Arguments
+
+Run the script with:
+
+```text
+python HarmonyMidi/a.py INPUT.mid [--key KEY] [--mode {major,minor}]
+                         [--output FILE]
+```
+
+- `INPUT.mid` (required): path to a monophonic MIDI file.
+- `--key KEY`: scale root. Supported values are `C`, `C#/Db`, `D`,
+  `D#/Eb`, `E`, `F`, `F#/Gb`, `G`, `G#/Ab`, `A`, `A#/Bb`, and `B`.
+  The default is `G`.
+- `--mode {major,minor}`: scale mode. The default is `major`.
+- `--output FILE`: output MIDI path. If omitted, the script writes beside
+  the input as `<input-name>_harmonies.mid`.
+
+### Example
+
+Create thirds and sixths for a G minor melody, with a custom output file:
+
+```powershell
+python .\PythonAndMidi\HarmonyMidi\a.py .\melody.mid --key G --mode minor --output .\melody_harmonies.mid
+```
+
 
 
