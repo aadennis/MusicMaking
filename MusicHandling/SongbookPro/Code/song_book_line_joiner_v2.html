@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SongBook Rectangle Packer</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    max-width: 1100px;
+    margin: 24px auto;
+    padding: 0 16px;
+    background: #f5f5f5;
+    color: #222;
+  }
+  h1 { font-size: 1.5rem; }
+  .controls {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin: 16px 0;
+    align-items: center;
+  }
+  label { font-weight: 600; }
+  input[type=number] {
+    width: 65px;
+    padding: 6px;
+  }
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    height: 230px;
+    padding: 12px;
+    font: 14px/1.5 Consolas, "Courier New", monospace;
+    white-space: pre;
+    overflow: auto;
+    resize: vertical;
+    background: white;
+    border: 1px solid #aaa;
+    border-radius: 5px;
+    tab-size: 4;
+  }
+  button {
+    padding: 9px 16px;
+    margin: 10px 8px 10px 0;
+    cursor: pointer;
+    border: 1px solid #888;
+    border-radius: 5px;
+    background: #fff;
+  }
+  button:hover { background: #e5e5e5; }
+  .note { color: #555; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<h1>SongBook Pro Rectangle Packer</h1>
+
+<p>Paste alternating chord and lyric lines below.
+The original spacing is preserved.</p>
+
+<h3>Original text</h3>
+<textarea id="source" spellcheck="false"
+  placeholder="Paste chord line, lyric line, chord line, lyric line..."></textarea>
+
+<div class="controls">
+  <label>
+    Maximum width:
+    <input id="maxWidth" type="number" value="100" min="1">
+  </label>
+  <label>
+    Gap:
+    <input id="gap" type="number" value="2" min="0">
+  </label>
+</div>
+
+<button id="pack">Pack rectangles</button>
+<button id="copy">Copy output</button>
+
+<h3>Compressed output</h3>
+<textarea id="output" readonly spellcheck="false"></textarea>
+
+<p class="note" id="status">
+  Each chord/lyric pair is treated as an indivisible rectangle.
+</p>
+
+<script>
+"use strict";
+
+const source = document.getElementById("source");
+const output = document.getElementById("output");
+const status = document.getElementById("status");
+
+function packRectangles(text, maxWidth, gapSize) {
+  // Normalise line endings, but preserve spaces.
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+
+  // Remove only terminal empty lines.
+  while (lines.length && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+
+  const sections = [];
+  let current = [];
+
+  // Blank lines separate independent sections.
+  // They are never packed across.
+  for (const line of lines) {
+    if (line.trim() === "") {
+      if (current.length) {
+        sections.push(current);
+        current = [];
+      }
+    } else {
+      current.push(line);
+    }
+  }
+  if (current.length) sections.push(current);
+
+  const results = [];
+  let pairCount = 0;
+  let warning = "";
+
+  for (const section of sections) {
+    if (section.length % 2 !== 0) {
+      throw new Error(
+        "A section has an odd number of lines. " +
+        "Every chord line needs a lyric line."
+      );
+    }
+
+    const rectangles = [];
+
+    for (let i = 0; i < section.length; i += 2) {
+      const chords = section[i];
+      const lyrics = section[i + 1];
+
+      // Width is the longer of the two original lines.
+      const width = Math.max(chords.length, lyrics.length);
+
+      rectangles.push({
+        chords: chords.padEnd(width, " "),
+        lyrics: lyrics.padEnd(width, " "),
+        width
+      });
+
+      pairCount++;
+    }
+
+    const packedLines = [];
+    let row = [];
+    let rowWidth = 0;
+
+    function flushRow() {
+      if (!row.length) return;
+
+      const separator = " ".repeat(gapSize);
+
+      packedLines.push(
+        row.map(r => r.chords).join(separator).trimEnd()
+      );
+      packedLines.push(
+        row.map(r => r.lyrics).join(separator).trimEnd()
+      );
+
+      row = [];
+      rowWidth = 0;
+    }
+
+    for (const rect of rectangles) {
+      const nextWidth = row.length
+        ? rowWidth + gapSize + rect.width
+        : rect.width;
+
+      if (row.length && nextWidth > maxWidth) {
+        flushRow();
+      }
+
+      if (rect.width > maxWidth) {
+        warning = "Some original rectangles exceed the maximum width.";
+      }
+
+      row.push(rect);
+      rowWidth = row.length === 1
+        ? rect.width
+        : rowWidth + gapSize + rect.width;
+    }
+
+    flushRow();
+    results.push(packedLines.join("\n"));
+  }
+
+  return {
+    text: results.join("\n\n"),
+    pairCount,
+    warning
+  };
+}
+
+document.getElementById("pack").addEventListener("click", () => {
+  try {
+    const maxWidth = Number(document.getElementById("maxWidth").value);
+    const gap = Number(document.getElementById("gap").value);
+
+    if (!Number.isInteger(maxWidth) || maxWidth < 1 ||
+        !Number.isInteger(gap) || gap < 0) {
+      throw new Error("Width must be positive and gap non-negative.");
+    }
+
+    const result = packRectangles(source.value, maxWidth, gap);
+    output.value = result.text;
+
+    status.textContent =
+      `${result.pairCount} chord/lyric pairs processed. ` +
+      (result.warning || "Original internal spacing preserved.");
+
+  } catch (error) {
+    output.value = "";
+    status.textContent = "Error: " + error.message;
+  }
+});
+
+document.getElementById("copy").addEventListener("click", async () => {
+  output.select();
+  try {
+    await navigator.clipboard.writeText(output.value);
+    status.textContent = "Output copied.";
+  } catch {
+    status.textContent =
+      "Output selected. Press Ctrl+C (or Cmd+C) to copy.";
+  }
+});
+</script>
+</body>
+</html>
